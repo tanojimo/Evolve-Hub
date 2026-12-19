@@ -1,6 +1,29 @@
 @import "tailwindcss";
 
+@theme {
+  --color-accent: #fb853c;
+  --color-accentDark: #fa680e;
+  --color-bgLight100: #e5e5e5;
+  --color-bgLight200: #f2f2f2;
+  --color-bgLight300: #ffffff;
+  --color-textLight: #0d0d0d;
+  --color-textMutedLight: #4d4d4d;
+  --color-bgDark100: #000000;
+  --color-bgDark200: #0d0d0d;
+  --color-bgDark300: #1a1a1a;
+  --color-textDark: #f2f2f2;
+  --color-textMutedDark: #b2b2b2;
+  --color-borderDark: #4d4d4d;
+  --color-danger: #e87a69;
+  --color-warning: #c8c816;
+  --color-success: #37b880;
+  --color-info: #699ef5;
+}
+
 body {
-  background: #000;
-  color: aliceblue;
+  @apply bg-bgDark100 text-textDark;
+  font-family: "Parkinsans", sans-serif;
+  font-optical-sizing: auto;
+  font-weight: 500;
+  font-style: normal;
 }
