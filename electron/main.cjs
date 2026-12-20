@@ -1,5 +1,51 @@
-const { app, BrowserWindow } = require("electron");
+const { app, BrowserWindow, ipcMain } = require("electron");
+const dataBase = require("better-sqlite3");
 const path = require("path");
+const fs = require("fs");
+
+const dataPath = path.join(app.getPath("userData"), "Evolve");
+fs.mkdirSync(dataPath, { recursive: true });
+const eventsPath = path.join(dataPath, "events.json");
+const statePath = path.join(dataPath, "state.json");
+let dataBaseNames = [];
+
+// Get DB Names
+try {
+  const names = JSON.parse(fs.readFileSync(eventsPath, "utf-8"));
+  if (Array.isArray(names)) {
+    dataBaseNames = names;
+  }
+} catch (e) {
+  if (e.code !== "ENOENT") throw e;
+}
+
+const dataBases = [];
+dataBaseNames.forEach((val) => {
+  const db = new dataBase(path.join(dataPath, val));
+  dataBases.push(db);
+});
+
+function addEvent(name) {
+  try {
+    const names = JSON.parse(fs.readFileSync(eventsPath, "utf-8"));
+    if (Array.isArray(names)) {
+      dataBaseNames = names;
+    }
+  } catch (e) {
+    if (e.code !== "ENOENT") throw e;
+  }
+  dataBaseNames.push(name);
+  fs.writeFileSync(eventsPath, JSON.stringify(dataBaseNames, null, 2));
+
+  const db = new dataBase(path.join(dataPath, name));
+  dataBases.push(db);
+}
+
+console.log("Datapath: ", dataPath);
+console.log("Eventspath: ", eventsPath);
+console.log("Statepath: ", statePath);
+console.log("DB names", dataBaseNames);
+console.log("DB: ", dataBases);
 
 app.whenReady().then(() => {
   const win = new BrowserWindow({
