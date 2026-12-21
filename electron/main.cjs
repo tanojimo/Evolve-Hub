@@ -48,7 +48,7 @@ dataBaseNames.forEach((val) => {
 
 const state = getState();
 if (state.currentDB) {
-  currentDB = state.currentDB;
+  currentDB = dataBases[state.currentDB];
 }
 console.log("DB: ", dataBases);
 console.log("Current DB", currentDB);
@@ -82,6 +82,7 @@ ipcMain.handle("event:Add", (event, name) => {
   const len = dataBaseNames.length - 1;
   fs.writeFileSync(statePath, JSON.stringify({ currentDB: len }, null, 2));
   fs.writeFileSync(eventsPath, JSON.stringify(dataBaseNames, null, 2));
+  currentDB = dataBases[len];
 
   // DB creation prep
   const schema = `
@@ -134,6 +135,7 @@ ipcMain.handle("event:Add", (event, name) => {
   return {
     msg: db ? "Event Created" : "Event Cannot be Created",
     success: db ? true : false,
+    eventName: dataBaseNames[len],
   };
 });
 

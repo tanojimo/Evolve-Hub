@@ -11,7 +11,9 @@ function App() {
   useEffect(() => {
     const ref = async () => {
       const name = await window.evolveAPI.getCurrentDBName();
-      setEventName(name);
+      if (name !== "") {
+        setEventName(name);
+      }
     };
     ref();
   }, []);
@@ -43,6 +45,9 @@ function App() {
                     const result =
                       await window.evolveAPI.createNewEvent(eventInputName);
                     setEventCreationStatus(result);
+                    if (result.eventName) {
+                      setEventName(result.eventName);
+                    }
                   }
                 }}
               >
