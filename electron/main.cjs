@@ -14,6 +14,21 @@ const eventsPath = path.join(dataPath, "events.json");
 const statePath = path.join(dataPath, "state.json");
 const dataBases = [];
 let dataBaseNames = [];
+let currentDB;
+
+// FUNCTIONS
+const getState = () => {
+  try {
+    if (!fs.existsSync(statePath)) {
+      fs.writeFileSync(statePath, JSON.stringify({}, null, 2));
+      console.log("The file is not available, Creating right now");
+    }
+    return JSON.parse(fs.readFileSync(statePath, "utf-8"));
+  } catch (error) {
+    console.error("Faied to read playerinfo: ", error);
+    return {};
+  }
+};
 
 // Get DB Names
 try {
@@ -25,18 +40,21 @@ try {
   if (e.code !== "ENOENT") throw e;
 }
 
+// Make database object for each database name
 dataBaseNames.forEach((val) => {
   const db = new dataBase(path.join(dataPath, `${val}.db`));
   dataBases.push(db);
 });
 
-console.log("Datapath: ", typeof dataPath);
-console.log("Eventspath: ", eventsPath);
-console.log("Statepath: ", statePath);
-console.log("DB names", dataBaseNames);
+const state = getState();
+if (state.currentDB) {
+  currentDB = state.currentDB;
+}
 console.log("DB: ", dataBases);
+console.log("Current DB", currentDB);
 
 ipcMain.handle("event:Add", (event, name) => {
+  // Gets JSON from events.json
   try {
     const names = JSON.parse(fs.readFileSync(eventsPath, "utf-8"));
     if (Array.isArray(names)) {
@@ -45,19 +63,27 @@ ipcMain.handle("event:Add", (event, name) => {
   } catch (e) {
     if (e.code !== "ENOENT") throw e;
   }
+
   if (dataBaseNames.includes(name)) {
     return {
       msg: "Another event by this name already exists",
       success: false,
     };
   }
-  dataBaseNames.push(name);
-  console.log("AHHH: ", dataBaseNames);
-  fs.writeFileSync(eventsPath, JSON.stringify(dataBaseNames, null, 2));
 
+  // Pushes event name to dataBase Names
+  // Creates new db and pushes that to dataBases
+  dataBaseNames.push(name);
   const db = new dataBase(path.join(dataPath, `${name}.db`));
   dataBases.push(db);
 
+  // Writes the current DB index in state.json.
+  // Writes the current db names in events.json.
+  const len = dataBaseNames.length - 1;
+  fs.writeFileSync(statePath, JSON.stringify({ currentDB: len }, null, 2));
+  fs.writeFileSync(eventsPath, JSON.stringify(dataBaseNames, null, 2));
+
+  // DB creation prep
   const schema = `
   CREATE TABLE IF NOT EXISTS places(
     id     INTEGER PRIMARY KEY,
@@ -89,12 +115,17 @@ ipcMain.handle("event:Add", (event, name) => {
   );
       `;
   db.exec(schema);
+  db.pragma("journal_mode = WAL");
+  db.pragma("foreign_keys = ON");
 
+  // Generate random Base 16 eventToken for auth
   const eventToken = crypto.randomBytes(16).toString("hex");
   db.prepare("INSERT INTO tokens (tokenName, token) VALUES (?, ?)").run(
     "eventToken",
     eventToken,
   );
+
+  // Generate random Base 16 eventToken for auth
   const orgToken = crypto.randomBytes(16).toString("hex");
   db.prepare("INSERT INTO tokens (tokenName, token) VALUES (?, ?)").run(
     "orgToken",
@@ -104,6 +135,11 @@ ipcMain.handle("event:Add", (event, name) => {
     msg: db ? "Event Created" : "Event Cannot be Created",
     success: db ? true : false,
   };
+});
+
+ipcMain.handle("get:currentDBName", () => {
+  const state = getState();
+  return dataBaseNames[state.currentDB];
 });
 
 app.whenReady().then(() => {

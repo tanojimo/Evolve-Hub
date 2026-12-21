@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "./App.css";
 
 function App() {
@@ -6,10 +6,19 @@ function App() {
     msg: "",
     success: false,
   });
-  const [eventName, setEventName] = useState("");
+  const [eventInputName, setEventInputName] = useState("");
+  const [eventName, setEventName] = useState("Evolve Hub");
+  useEffect(() => {
+    const ref = async () => {
+      const name = await window.evolveAPI.getCurrentDBName();
+      setEventName(name);
+    };
+    ref();
+  }, []);
+
   return (
     <div className="w-screen h-screen pt-8 pb-2 flex flex-col gap-10 items-center">
-      <p className="text-3xl">Evolve Hub</p>
+      <p className="text-3xl">{eventName}</p>
       <div className="w-full h-full grid grid-cols-2 px-4">
         <div className="flex flex-col gap-3 col-span-1 border-borderDark border-r-2">
           <form action="" className="flex flex-col gap-4 items-start">
@@ -20,7 +29,7 @@ function App() {
               id=""
               required
               onChange={(e) => {
-                setEventName(e.target.value);
+                setEventInputName(e.target.value);
               }}
               className="border-2 rounded-xl w-100 h-10 border-borderDark"
             />
@@ -30,9 +39,9 @@ function App() {
                 className="border-2 border-borderDark rounded-lg px-4 py-1 cursor-pointer"
                 onClick={async (e) => {
                   e.preventDefault();
-                  if (eventName !== "") {
+                  if (eventInputName !== "") {
                     const result =
-                      await window.evolveAPI.createNewEvent(eventName);
+                      await window.evolveAPI.createNewEvent(eventInputName);
                     setEventCreationStatus(result);
                   }
                 }}
