@@ -16,6 +16,48 @@ const dataBases = [];
 let dataBaseNames = [];
 let currentDB;
 
+const schema = `
+  CREATE TABLE IF NOT EXISTS places(
+    id     INTEGER PRIMARY KEY,
+    name   TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS orgs(
+    id     INTEGER PRIMARY KEY,
+    name   TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS vols(
+    id            INTEGER PRIMARY KEY,
+    name          TEXT NOT NULL,
+    currentTask   INTEGER
+  );
+    
+  CREATE TABLE IF NOT EXISTS tasks(
+  id            INTEGER PRIMARY KEY,
+  placeId       INTEGER REFERENCES places(id) ON DELETE SET NULL,
+  orgId         INTEGER REFERENCES orgs(id) ON DELETE SET NULL,
+  status        INTEGER,
+  volIdList     TEXT,
+  time          TEXT
+  );
+    
+  CREATE TABLE IF NOT EXISTS tokens(
+  tokenName     TEXT NOT NULL,
+  token         TEXT NOT NULL
+  );
+      `;
+
+//preps
+let insertTask;
+let insertPlace;
+let insertOrg;
+
+let findPlaceByName;
+let findOrgByName;
+
+let getAllTasks;
+
 // FUNCTIONS
 const getState = () => {
   try {
@@ -28,6 +70,23 @@ const getState = () => {
     console.error("Faied to read playerinfo: ", error);
     return {};
   }
+};
+
+const initializeDB = (db) => {
+  db.exec(schema);
+  db.pragma("journal_mode = WAL");
+  db.pragma("foreign_keys = ON");
+
+  insertTask =
+    db.prepare(`INSERT INTO tasks (placeId, orgId, status, volIdList, time)
+    VALUES (@placeId, @orgId, @status, @volIdList, @time)`);
+  insertPlace = db.prepare(`INSERT INTO places (name)
+    VALUES (?)`);
+  insertOrg = db.prepare(`INSERT INTO orgs (name)
+    VALUES (?)`);
+  findPlaceByName = db.prepare(`SELECT * FROM places WHERE name = ?`);
+  findOrgByName = db.prepare(`SELECT * FROM orgs WHERE name = ?`);
+  getAllTasks = db.prepare(`SELECT * FROM tasks`);
 };
 
 // Get DB Names
@@ -46,14 +105,18 @@ dataBaseNames.forEach((val) => {
   dataBases.push(db);
 });
 
+// DB initialization for each startup
 const state = getState();
 if (state.currentDB) {
   currentDB = dataBases[state.currentDB];
 }
+initializeDB(currentDB);
+
+// Test logs
 console.log("DB: ", dataBases);
 console.log("Current DB", currentDB);
 
-ipcMain.handle("event:Add", (event, name) => {
+ipcMain.handle("add:event", (event, name) => {
   // Gets JSON from events.json
   try {
     const names = JSON.parse(fs.readFileSync(eventsPath, "utf-8"));
@@ -79,45 +142,15 @@ ipcMain.handle("event:Add", (event, name) => {
 
   // Writes the current DB index in state.json.
   // Writes the current db names in events.json.
+  //initializes DB.
   const len = dataBaseNames.length - 1;
   fs.writeFileSync(statePath, JSON.stringify({ currentDB: len }, null, 2));
   fs.writeFileSync(eventsPath, JSON.stringify(dataBaseNames, null, 2));
   currentDB = dataBases[len];
+  initializeDB(currentDB);
 
-  // DB creation prep
-  const schema = `
-  CREATE TABLE IF NOT EXISTS places(
-    id     INTEGER PRIMARY KEY,
-    name   TEXT NOT NULL
-  );
-
-  CREATE TABLE IF NOT EXISTS orgs(
-    id     INTEGER PRIMARY KEY,
-    name   TEXT
-  );
-
-  CREATE TABLE IF NOT EXISTS vols(
-    id     INTEGER PRIMARY KEY,
-    name   TEXT NOT NULL
-  );
-    
-  CREATE TABLE IF NOT EXISTS tasks(
-  id            INTEGER PRIMARY KEY,
-  placeId       INTEGER REFERENCES places(id) ON DELETE SET NULL,
-  orgId         INTEGER REFERENCES orgs(id) ON DELETE SET NULL,
-  status        TEXT NOT NULL,
-  volIdList     TEXT,
-  Time          TEXT
-  );
-    
-  CREATE TABLE IF NOT EXISTS tokens(
-  tokenName     TEXT NOT NULL,
-  token         INTEGER NOT NULL
-  );
-      `;
-  db.exec(schema);
-  db.pragma("journal_mode = WAL");
-  db.pragma("foreign_keys = ON");
+  // intitialize DB
+  initializeDB(db);
 
   // Generate random Base 16 eventToken for auth
   const eventToken = crypto.randomBytes(16).toString("hex");
@@ -142,6 +175,30 @@ ipcMain.handle("event:Add", (event, name) => {
 ipcMain.handle("get:currentDBName", () => {
   const state = getState();
   return dataBaseNames[state.currentDB];
+});
+
+ipcMain.handle("add:task", (event, place, orgName) => {
+  let placeId = findPlaceByName.get(place)?.id;
+  let orgId = findOrgByName.get(orgName)?.id;
+  const time = new Date().toISOString();
+  if (!placeId) {
+    const id = insertPlace.run(place);
+    placeId = Number(id.lastInsertRowid);
+  }
+  if (!orgId) {
+    const id = insertOrg.run(orgName);
+    orgId = Number(id.lastInsertRowid);
+  }
+
+  insertTask.run({
+    placeId: placeId,
+    orgId: orgId,
+    status: null,
+    volIdList: "[]",
+    time: time,
+  });
+
+  return getAllTasks.all();
 });
 
 app.whenReady().then(() => {

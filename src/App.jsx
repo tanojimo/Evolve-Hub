@@ -7,7 +7,10 @@ function App() {
     success: false,
   });
   const [eventInputName, setEventInputName] = useState("");
+  const [place, setPlace] = useState("");
+  const [orgName, setOrgName] = useState("");
   const [eventName, setEventName] = useState("Evolve Hub");
+  const [tasks, setTasks] = useState([]);
   useEffect(() => {
     const ref = async () => {
       const name = await window.evolveAPI.getCurrentDBName();
@@ -23,10 +26,15 @@ function App() {
       <p className="text-3xl">{eventName}</p>
       <div className="w-full h-full grid grid-cols-2 px-4">
         <div className="flex flex-col gap-3 col-span-1 border-borderDark border-r-2">
-          <form action="" className="flex flex-col gap-4 items-start">
+          <form
+            action=""
+            className="flex flex-col gap-4 items-start"
+            onSubmit={(e) => e.preventDefault()}
+          >
             <p className="text-2xl ">Start Events</p>
             <input
               type="text"
+              value={eventInputName}
               name=""
               id=""
               required
@@ -39,15 +47,12 @@ function App() {
               <button
                 type="submit"
                 className="border-2 border-borderDark rounded-lg px-4 py-1 cursor-pointer"
-                onClick={async (e) => {
-                  e.preventDefault();
-                  if (eventInputName !== "") {
-                    const result =
-                      await window.evolveAPI.createNewEvent(eventInputName);
-                    setEventCreationStatus(result);
-                    if (result.eventName) {
-                      setEventName(result.eventName);
-                    }
+                onClick={async () => {
+                  const result =
+                    await window.evolveAPI.createNewEvent(eventInputName);
+                  setEventCreationStatus(result);
+                  if (result.eventName) {
+                    setEventName(result.eventName);
                   }
                 }}
               >
@@ -64,29 +69,41 @@ function App() {
             </div>
           </form>
 
-          <form action="" className="flex flex-col gap-4 items-start">
+          <form
+            action=""
+            className="flex flex-col gap-4 items-start"
+            onSubmit={(e) => e.preventDefault()}
+          >
             <p className="text-2xl ">Add Task</p>
             <input
               type="text"
+              value={place}
               name=""
               id=""
               required
               placeholder="Type Task Place"
               className="border-2 rounded-xl w-100 h-10 border-borderDark"
+              onChange={(e) => setPlace(e.target.value)}
             />
             <input
               type="text"
+              value={orgName}
               name=""
               id=""
               required
               placeholder="Type Who sent it"
               className="border-2 rounded-xl w-100 h-10 border-borderDark"
+              onChange={(e) => setOrgName(e.target.value)}
             />
             <button
               type="submit"
               className="border-2 border-borderDark rounded-lg px-4 py-1"
-              onClick={(e) => {
-                e.preventDefault();
+              onClick={async () => {
+                const result = await window.evolveAPI.addTask(place, orgName);
+                setTasks(result);
+                setPlace("");
+                setOrgName("");
+                return;
               }}
             >
               Add Task
