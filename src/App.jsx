@@ -1,6 +1,12 @@
+import { useState } from "react";
 import "./App.css";
 
 function App() {
+  const [eventCreationStatus, setEventCreationStatus] = useState({
+    msg: "",
+    success: false,
+  });
+  const [eventName, setEventName] = useState("");
   return (
     <div className="w-screen h-screen pt-8 pb-2 flex flex-col gap-10 items-center">
       <p className="text-3xl">Evolve Hub</p>
@@ -12,17 +18,36 @@ function App() {
               type="text"
               name=""
               id=""
+              required
+              onChange={(e) => {
+                setEventName(e.target.value);
+              }}
               className="border-2 rounded-xl w-100 h-10 border-borderDark"
             />
-            <button
-              type="submit"
-              className="border-2 border-borderDark rounded-lg px-4 py-1"
-              onClick={(e) => {
-                e.preventDefault();
-              }}
-            >
-              Start The event
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                type="submit"
+                className="border-2 border-borderDark rounded-lg px-4 py-1 cursor-pointer"
+                onClick={async (e) => {
+                  e.preventDefault();
+                  if (eventName !== "") {
+                    const result =
+                      await window.evolveAPI.createNewEvent(eventName);
+                    setEventCreationStatus(result);
+                  }
+                }}
+              >
+                Start The event
+              </button>
+
+              <p
+                className={
+                  eventCreationStatus.success ? "text-success" : "text-danger"
+                }
+              >
+                {eventCreationStatus.msg}
+              </p>
+            </div>
           </form>
 
           <form action="" className="flex flex-col gap-4 items-start">
