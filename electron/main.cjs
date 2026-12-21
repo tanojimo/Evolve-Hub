@@ -7,6 +7,7 @@ const dataPath = path.join(app.getPath("userData"), "Evolve");
 fs.mkdirSync(dataPath, { recursive: true });
 const eventsPath = path.join(dataPath, "events.json");
 const statePath = path.join(dataPath, "state.json");
+const dataBases = [];
 let dataBaseNames = [];
 
 // Get DB Names
@@ -19,13 +20,19 @@ try {
   if (e.code !== "ENOENT") throw e;
 }
 
-const dataBases = [];
 dataBaseNames.forEach((val) => {
   const db = new dataBase(path.join(dataPath, val));
   dataBases.push(db);
 });
 
-function addEvent(name) {
+console.log("Datapath: ", dataPath);
+console.log("Eventspath: ", eventsPath);
+console.log("Statepath: ", statePath);
+console.log("DB names", dataBaseNames);
+console.log("DB: ", dataBases);
+
+ipcMain.handle("event:Add", (name) => {
+  let success;
   try {
     const names = JSON.parse(fs.readFileSync(eventsPath, "utf-8"));
     if (Array.isArray(names)) {
@@ -38,14 +45,10 @@ function addEvent(name) {
   fs.writeFileSync(eventsPath, JSON.stringify(dataBaseNames, null, 2));
 
   const db = new dataBase(path.join(dataPath, name));
+  success = db ? true : false;
   dataBases.push(db);
-}
-
-console.log("Datapath: ", dataPath);
-console.log("Eventspath: ", eventsPath);
-console.log("Statepath: ", statePath);
-console.log("DB names", dataBaseNames);
-console.log("DB: ", dataBases);
+  return success;
+});
 
 app.whenReady().then(() => {
   const win = new BrowserWindow({
@@ -53,6 +56,7 @@ app.whenReady().then(() => {
     width: 1000,
     height: 700,
     webPreferences: {
+      preload: path.join(__dirname, preload.js),
       nodeIntegration: false,
       contextIsolation: true,
     },
