@@ -14,7 +14,10 @@ function App() {
   useEffect(() => {
     const ref = async () => {
       const name = await window.evolveAPI.getCurrentDBName();
-      if (name !== "") {
+      const tasks = await window.evolveAPI.getAllTasks();
+
+      setTasks(tasks);
+      if (name !== "" && name !== undefined) {
         setEventName(name);
       }
     };
@@ -113,15 +116,22 @@ function App() {
         <div className="border-borderDark border-l-2 flex flex-col pl-4">
           <div className="flex flex-col gap-3">
             <p className="text-2xl">Current Running Tasks</p>
-            <div className="w-70 h-30 bg-bgDark200 flex flex-col justify-between rounded-2xl px-2 py-3">
-              <div>
-                <p>Room 503</p>
-                <p className="text-xs text-textMutedDark">Sent By Tanojimo</p>
+            {tasks.map((task) => (
+              <div
+                key={task.id}
+                className="w-70 h-30 bg-bgDark200 flex flex-col justify-between rounded-2xl px-2 py-3"
+              >
+                <div>
+                  <p>{task.placeName}</p>
+                  <p className="text-xs text-textMutedDark">
+                    Sent By {task.orgName}
+                  </p>
+                </div>
+                <div className="bg-textDark w-20 h-7 rounded-xl flex justify-center items-center cursor-pointer">
+                  <p className="text-textLight text-xs select-none">End Task</p>
+                </div>
               </div>
-              <div className="bg-textDark w-20 h-7 rounded-xl flex justify-center items-center cursor-pointer">
-                <p className="text-textLight text-xs select-none">End Task</p>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
       </div>

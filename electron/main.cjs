@@ -8,6 +8,7 @@ const path = require("path");
 const fs = require("fs");
 const crypto = require("crypto");
 
+// Vars and Consts
 const dataPath = path.join(app.getPath("userData"), "Evolve");
 fs.mkdirSync(dataPath, { recursive: true });
 const eventsPath = path.join(dataPath, "events.json");
@@ -56,6 +57,9 @@ let insertOrg;
 let findPlaceByName;
 let findOrgByName;
 
+let findPlaceById;
+let findOrgById;
+
 let getAllTasks;
 
 // FUNCTIONS
@@ -86,7 +90,31 @@ const initializeDB = (db) => {
     VALUES (?)`);
   findPlaceByName = db.prepare(`SELECT * FROM places WHERE name = ?`);
   findOrgByName = db.prepare(`SELECT * FROM orgs WHERE name = ?`);
+  findPlaceById = db.prepare(`SELECT * FROM places WHERE id = ?`);
+  findOrgById = db.prepare(`SELECT * FROM orgs WHERE id = ?`);
   getAllTasks = db.prepare(`SELECT * FROM tasks`);
+};
+
+const getTasks = () => {
+  const taskObj = getAllTasks.all();
+  console.log("Tasks OBJ: ", taskObj);
+  const alteredTaskObj = taskObj.map((task) => {
+    const place = findPlaceById.get(task.placeId);
+    const org = findOrgById.get(task.orgId);
+
+    return {
+      id: task.id,
+      placeId: task.placeId,
+      placeName: place?.name,
+      orgId: task.orgId,
+      orgName: org?.name,
+      status: task.status,
+      volIdList: task.volIdList,
+      time: task.time,
+    };
+  });
+  console.log("Altered Ver: ", alteredTaskObj);
+  return alteredTaskObj;
 };
 
 // Get DB Names
@@ -107,14 +135,14 @@ dataBaseNames.forEach((val) => {
 
 // DB initialization for each startup
 const state = getState();
-if (state.currentDB) {
+if (Number.isInteger(state.currentDB)) {
   currentDB = dataBases[state.currentDB];
+  if (currentDB) {
+    initializeDB(currentDB);
+  }
+  console.log("currentDB: ".currentDB);
+  console.log("Initiliazed DB", currentDB);
 }
-initializeDB(currentDB);
-
-// Test logs
-console.log("DB: ", dataBases);
-console.log("Current DB", currentDB);
 
 ipcMain.handle("add:event", (event, name) => {
   // Gets JSON from events.json
@@ -147,7 +175,6 @@ ipcMain.handle("add:event", (event, name) => {
   fs.writeFileSync(statePath, JSON.stringify({ currentDB: len }, null, 2));
   fs.writeFileSync(eventsPath, JSON.stringify(dataBaseNames, null, 2));
   currentDB = dataBases[len];
-  initializeDB(currentDB);
 
   // intitialize DB
   initializeDB(db);
@@ -176,6 +203,12 @@ ipcMain.handle("get:currentDBName", () => {
   const state = getState();
   return dataBaseNames[state.currentDB];
 });
+ipcMain.handle("get:allTasks", () => {
+  if (!currentDB) {
+    return [];
+  }
+  return getTasks();
+});
 
 ipcMain.handle("add:task", (event, place, orgName) => {
   let placeId = findPlaceByName.get(place)?.id;
@@ -193,12 +226,12 @@ ipcMain.handle("add:task", (event, place, orgName) => {
   insertTask.run({
     placeId: placeId,
     orgId: orgId,
-    status: null,
+    status: 0,
     volIdList: "[]",
     time: time,
   });
 
-  return getAllTasks.all();
+  return getTasks();
 });
 
 app.whenReady().then(() => {
